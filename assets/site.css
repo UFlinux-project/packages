@@ -1,5 +1,5 @@
 a:hover { color: var(--accent); }
-.header nav a:hover { color: white; }
+.language-switcher:hover { color: #f5f5f5; }
 .language-switcher details a:hover { background: #303030; color: #fff; }
 button:hover, .button:hover { background: #303030; }
 .primary:hover { background: #ededed; color: #232323; }
