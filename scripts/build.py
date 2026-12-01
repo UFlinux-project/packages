@@ -82,12 +82,13 @@ def layout(lang, route, title, content, *, description="", script=False, missing
     local_home = localized(lang, "/")
     home = f"https://uflinux.org{local_home}"
     other = tr("cs", "en")
+    store = f"https://store.uflinux.org{local_home}"
     links = [
         (home, tr("Overview", "Přehled"), False),
         (home + "downloads/", tr("Downloads", "Ke stažení"), False),
         (home + "guide/", tr("Get started", "Začínáme"), False),
         (f"https://docs.uflinux.org{local_home}", tr("Documentation", "Dokumentace"), False),
-        (local_home, tr("Packages", "Balíčky"), not missing),
+        (store, tr("Store", "Obchod"), False),
     ]
     nav = "".join(
         f'<a href="{esc(url)}"{" aria-current=page" if current else ""}>{label}</a>'
@@ -116,12 +117,15 @@ def layout(lang, route, title, content, *, description="", script=False, missing
   <header class="header">
     <a class="brand" href="{home}"><img src="/assets/logo.svg" width="35" height="35" alt=""><span class="wordmark" translate="no">UFlinux.</span></a>
     <nav aria-label="{tr("Main navigation", "Hlavní navigace")}">{nav}</nav>
-    <div class="language-switcher">
-      <details>
-        <summary aria-label="{tr('Select language', 'Vybrat jazyk')}"><i class="fa-solid fa-language" aria-hidden="true"></i>{tr('English', 'Čeština')}<i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
-        <div><a href="{esc(localized(lang, route if not missing else '/'))}" lang="{lang}" aria-current="true">{tr('English', 'Čeština')}</a>
-        <a href="{esc(localized(other, route if not missing else '/'))}" lang="{other}" data-alternate>{tr('Čeština', 'English')}</a></div>
-      </details>
+    <div class="header-actions">
+      <div class="language-switcher">
+        <details>
+          <summary aria-label="{tr('Select language', 'Vybrat jazyk')}"><i class="fa-solid fa-language" aria-hidden="true"></i>{tr('English', 'Čeština')}<i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
+          <div><a href="{esc(localized(lang, route if not missing else '/'))}" lang="{lang}" aria-current="true">{tr('English', 'Čeština')}</a>
+          <a href="{esc(localized(other, route if not missing else '/'))}" lang="{other}" data-alternate>{tr('Čeština', 'English')}</a></div>
+        </details>
+      </div>
+      <a class="store-switch" href="{store}">{tr("Show Store instead", "Místo toho zobrazit obchod")}</a>
     </div>
   </header>
   <main id="main" tabindex="-1">{content}</main>

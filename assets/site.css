@@ -1,6 +1,7 @@
 a:hover { color: var(--accent); }
 .language-switcher:hover { color: #f5f5f5; }
 .language-switcher details a:hover { background: #303030; color: #fff; }
+.store-switch:hover { border-color: var(--accent); background: #303030; }
 button:hover, .button:hover { background: #303030; }
 .primary:hover { background: #ededed; color: #232323; }
 tbody tr:hover { background: #202020; }

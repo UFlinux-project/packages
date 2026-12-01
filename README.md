@@ -33,6 +33,16 @@ in `dist/`, including the generated browser loader.
 The Pagefind npm package and Rust source are pinned to the same release because the
 embedded index uses that release’s internal format. Upgrade and test both together.
 
+## The shared header
+
+`scripts/build.py` writes the navbar the website, the docs and the store share: Overview,
+Downloads, Get started, Documentation, Store. Nothing in it is current here, because this
+is the one site the last item does not lead to. The button after the language menu is the
+way across to the storefront, and the storefront offers the way back from the same corner:
+two views of one catalogue, one click apart. A Czech page links the Czech storefront, which
+is why the header takes its store link from the same localized root as everything else in
+`layout()`.
+
 ## Cloudflare Pages
 
 Connect `UFlinux-project/packages` using Git integration and use these build settings.
@@ -46,7 +56,7 @@ Connect `UFlinux-project/packages` using Git integration and use these build set
 | Environment variables | `PYTHON_VERSION=3.13` |
 
 After the first deployment, add `pkgs.uflinux.org` under the Pages project's custom
-domains and verify it serves the catalog. Then roll out the Packages navbar links on
+domains and verify it serves the catalog. Then roll out the Store navbar links on
 the website and docs.
 
 Create a deploy hook for `main` and save its URL as the repository Actions secret
