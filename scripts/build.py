@@ -44,6 +44,17 @@ def localized(lang, route):
     return ("/cs" if lang == "cs" else "") + route
 
 
+def store_switch(lang):
+    """The way across to the storefront, at the top of the page rather than in the navbar.
+
+    The navbar is the one thing the four sites share word for word, and the storefront is
+    a choice rather than another page of this site's own shape. The store offers the trip
+    back the same way, level with the heading of its own pages.
+    """
+    label = "Místo toho zobrazit obchod" if lang == "cs" else "Show Store instead"
+    return f'<a class="store-switch" href="https://store.uflinux.org{localized(lang, "/")}">{label}</a>'
+
+
 @cache
 def critical_css():
     fonts = "".join((FONT_SOURCE / f"{weight}.css").read_text(encoding="utf-8") for weight in (400, 500, 700))
@@ -117,18 +128,15 @@ def layout(lang, route, title, content, *, description="", script=False, missing
   <header class="header">
     <a class="brand" href="{home}"><img src="/assets/logo.svg" width="35" height="35" alt=""><span class="wordmark" translate="no">UFlinux.</span></a>
     <nav aria-label="{tr("Main navigation", "Hlavní navigace")}">{nav}</nav>
-    <div class="header-actions">
-      <div class="language-switcher">
-        <details>
-          <summary aria-label="{tr('Select language', 'Vybrat jazyk')}"><i class="fa-solid fa-language" aria-hidden="true"></i>{tr('English', 'Čeština')}<i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
-          <div><a href="{esc(localized(lang, route if not missing else '/'))}" lang="{lang}" aria-current="true">{tr('English', 'Čeština')}</a>
-          <a href="{esc(localized(other, route if not missing else '/'))}" lang="{other}" data-alternate>{tr('Čeština', 'English')}</a></div>
-        </details>
-      </div>
-      <a class="store-switch" href="{store}">{tr("Show Store instead", "Místo toho zobrazit obchod")}</a>
+    <div class="language-switcher">
+      <details>
+        <summary aria-label="{tr('Select language', 'Vybrat jazyk')}"><i class="fa-solid fa-language" aria-hidden="true"></i>{tr('English', 'Čeština')}<i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
+        <div><a href="{esc(localized(lang, route if not missing else '/'))}" lang="{lang}" aria-current="true">{tr('English', 'Čeština')}</a>
+        <a href="{esc(localized(other, route if not missing else '/'))}" lang="{other}" data-alternate>{tr('Čeština', 'English')}</a></div>
+      </details>
     </div>
   </header>
-  <main id="main" tabindex="-1">{content}</main>
+  <main id="main" tabindex="-1">{store_switch(lang)}{content}</main>
   <footer>
     <div><a class="brand" href="{home}" translate="no">UFlinux.</a><p>{tr("A small system. Room for your ideas.", "Malý systém. Prostor pro vaše nápady.")}</p></div>
     <nav aria-label="{tr("Footer links", "Odkazy v zápatí")}">

@@ -36,12 +36,15 @@ embedded index uses that release’s internal format. Upgrade and test both toge
 ## The shared header
 
 `scripts/build.py` writes the navbar the website, the docs and the store share: Overview,
-Downloads, Get started, Documentation, Store. Nothing in it is current here, because this
-is the one site the last item does not lead to. The button after the language menu is the
-way across to the storefront, and the storefront offers the way back from the same corner:
-two views of one catalogue, one click apart. A Czech page links the Czech storefront, which
-is why the header takes its store link from the same localized root as everything else in
-`layout()`.
+Downloads, Get started, Documentation, Store. It is the other three sites' navbar down to
+the last pixel value, including the 1060px and 600px breakpoints and the language menu, and
+nothing in it is current here, because this is the one site the last item does not lead to.
+The way across is not in it: `store_switch()` puts a button at the top of every page, floated
+right and level with the page's own heading, and the storefront does the same on its pages.
+A navbar the four sites share is worth more than one extra slot in it, and a choice about
+which of the two sites to read belongs with the page it is offered on. A Czech page links the
+Czech storefront, which is why the button takes its link from the same localized root as
+everything else in `layout()`.
 
 ## Cloudflare Pages
 

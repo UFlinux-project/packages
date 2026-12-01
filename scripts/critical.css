@@ -18,7 +18,7 @@ a { color: inherit; text-underline-offset: .2em; }
 p { color: var(--muted); line-height: 1.7; }
 .skip { position: fixed; top: -100px; z-index: 5; background: var(--accent); color: #111; padding: 16px; }
 .skip:focus { top: 10px; }
-.header { min-height: 100px; max-width: 1376px; padding: 0 48px; margin-inline: auto; display: flex; align-items: center; flex-wrap: wrap; gap: 10px 48px; }
+.header { height: 100px; max-width: 1376px; padding: 0 48px; margin-inline: auto; display: flex; align-items: center; gap: 48px; }
 .brand { display: inline-flex; align-items: center; gap: 9px; font-size: 1.6rem; font-weight: 700; text-decoration: none; letter-spacing: -.05em; white-space: nowrap; }
 .brand .wordmark { display: block; width: 96px; }
 .header .brand { flex: 0 0 140px; }
@@ -26,7 +26,6 @@ p { color: var(--muted); line-height: 1.7; }
 .header nav { display: flex; gap: 24px; flex-shrink: 0; margin-left: auto; font-size: .9rem; }
 .header nav a { color: var(--muted); white-space: nowrap; text-decoration: none; }
 .header nav a[aria-current] { color: white; }
-.header-actions { display: flex; align-items: center; gap: 14px; margin-left: auto; flex: 0 0 auto; }
 .language-switcher { flex: 0 0 128px; border-left: 1px solid var(--line); padding-left: 16px; font-size: .875rem; color: var(--muted); }
 .language-switcher details { position: relative; }
 .language-switcher summary { display: flex; align-items: center; gap: 10px; min-height: 38px; cursor: pointer; list-style: none; }
@@ -36,9 +35,11 @@ p { color: var(--muted); line-height: 1.7; }
 .language-switcher details div { position: absolute; z-index: 2; right: 0; top: 100%; width: 112px; padding: 4px; border: 1px solid var(--line); border-radius: 7px; background: var(--panel); }
 .language-switcher details a { display: block; text-decoration: none; padding: 8px; border-radius: 4px; }
 .language-switcher [aria-current] { background: #303030; color: #fff; }
-/* The link to the other view of the same catalogue. A button in the header's last
- * slot, so the store and this browser put their way across in the same place. */
+/* The way across to the storefront, at the top of the page rather than in the navbar, so
+ * the navbar stays the one the four sites share. The float keeps it level with whatever
+ * the page opens with, and the heading's own line boxes shrink around it. */
 .store-switch {
+  float: right;
   display: inline-flex; align-items: center; justify-content: center;
   min-height: 38px; padding: 0 14px;
   border: 1px solid var(--line); border-radius: 7px;
@@ -83,11 +84,11 @@ footer nav { display: flex; align-items: start; flex-wrap: wrap; gap: 20px; font
 footer nav a { text-decoration: none; }
 footer small { flex-basis: 100%; color: var(--muted); font-size: .7rem; }
 @media (max-width: 1060px) {
-  .header { min-height: 112px; display: grid; grid-template-columns: 1fr auto; grid-template-rows: 40px 26px; gap: 8px 12px; padding: 14px 24px; }
+  .header { height: 112px; display: grid; grid-template-columns: 1fr auto; grid-template-rows: 40px 26px; gap: 8px 12px; padding: 14px 24px; }
   .header .brand { width: 140px; }
   .header .brand img { width: 27px; height: 27px; flex-basis: 27px; }
   .header nav { grid-column: 1 / -1; grid-row: 2; margin: 0; flex-wrap: wrap; gap: 14px 24px; font-size: .8rem; }
-  .header-actions { justify-self: end; }
+  .language-switcher { justify-self: end; }
 }
 @media (max-width: 700px) {
   .header .brand { font-size: 1.3rem; }
@@ -96,12 +97,12 @@ footer small { flex-basis: 100%; color: var(--muted); font-size: .7rem; }
   footer { padding: 30px 24px; }
 }
 @media (max-width: 600px) {
-  .header { min-height: 174px; grid-template-columns: 1fr; grid-template-rows: 40px auto auto; }
-  .header-actions { grid-row: 2; }
-  .header nav { grid-row: 3; }
+  .header { height: 174px; grid-template-rows: 40px auto; }
+  /* Below the width where a floated button would squeeze a heading to a few characters,
+   * the way across becomes its own right-aligned line above the content. */
+  .store-switch { float: none; display: block; width: fit-content; margin: 0 0 12px auto; }
 }
 @media (max-width: 380px) {
-  .header-actions { flex-wrap: wrap; justify-content: flex-end; }
   form, dl { grid-template-columns: 1fr; }
   dl { gap: 6px; padding: 16px; }
   dd { margin-bottom: 8px; }
