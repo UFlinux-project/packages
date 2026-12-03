@@ -1,7 +1,7 @@
 # UFLinux Packages
 
 The English and Czech package browser for [pkgs.uflinux.org](https://pkgs.uflinux.org/).
-It indexes the packages published in UFLinux's two APK repositories for Alpine v3.24.
+It indexes the packages published in UFLinux's two APK repositories for Alpine v3.25.
 
 ## Build and check locally
 

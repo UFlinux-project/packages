@@ -10,7 +10,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import quote, urlsplit
 from urllib.request import urlopen
 
-BRANCH = "v3.24"
+BRANCH = "v3.25"
 SOURCES = {
     "uflinux": ("https://repo.uflinux.org", ("x86_64", "aarch64", "ppc64le", "riscv64")),
     "uflinux-apps": ("https://apps-repo.uflinux.org", ("x86_64", "aarch64", "ppc64le", "riscv64")),
