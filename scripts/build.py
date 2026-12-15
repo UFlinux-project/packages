@@ -10,7 +10,8 @@ from math import ceil
 from pathlib import Path
 from urllib.parse import unquote
 
-from catalog import DIGEST_PATH, digest, load_catalog, package_group, serialize
+from language_picker import button as language_button, picker as language_picker
+from catalog import BRANCH, DIGEST_PATH, digest, load_catalog, package_group, serialize
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "dist"
@@ -18,6 +19,11 @@ SITE = os.getenv("SITE_ORIGIN", "https://pkgs.uflinux.org").rstrip("/")
 SOCIAL_IMAGE = "https://uflinux.org/assets/og-image.jpg"
 FONT_SOURCE = ROOT / "node_modules/@fontsource/ubuntu"
 PAGE_SIZE = 25
+PREVIOUS_BRANCH = "v3.24"
+LANGUAGE_CARDS = (
+    {"code": "en", "tag": "en", "english": "English", "native": "English", "dir": "ltr", "flag": "🇺🇸"},
+    {"code": "cs", "tag": "cs", "english": "Czech", "native": "Čeština", "dir": "ltr", "flag": "🇨🇿"},
+)
 WASM_STARTUP = """<script>
   if (location.search) document.documentElement.classList.add("pending-query");
 </script>
@@ -92,7 +98,6 @@ def layout(lang, route, title, content, *, description="", script=False, missing
 
     local_home = localized(lang, "/")
     home = f"https://uflinux.org{local_home}"
-    other = tr("cs", "en")
     store = f"https://store.uflinux.org{local_home}"
     links = [
         (home, tr("Overview", "Přehled"), False),
@@ -106,7 +111,12 @@ def layout(lang, route, title, content, *, description="", script=False, missing
         for url, label, current in links
     )
     title = f"{title} · UFlinux"
-    meta = '<meta name="robots" content="noindex">' if missing else page_metadata(lang, route, title, description)
+    picker_page = route == "/languages/"
+    meta = '<meta name="robots" content="noindex,follow">' if missing or picker_page else page_metadata(lang, route, title, description)
+    picker_styles = '<link rel="stylesheet" href="/assets/language-picker.css">' if picker_page else ''
+    picker_link = language_button(localized(lang, "/languages/"), route,
+                                  tr("Select language", "Vybrat jazyk"), tr("English", "Čeština"),
+                                  '<i class="fa-solid fa-language" aria-hidden="true"></i>', missing=missing)
     return f"""<!doctype html>
 <html lang="{lang}" prefix="og: https://ogp.me/ns#">
 <head>
@@ -121,22 +131,16 @@ def layout(lang, route, title, content, *, description="", script=False, missing
   <link rel="stylesheet" href="/assets/site.css" media="print" onload="this.media='all'">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.3.1/css/fontawesome.min.css" integrity="sha384-m8DKa0MtZAZlyNgF18TSkQRYTPDY0sEELpwK2YijfYnVFH8kxiaO6hvopM168nue" crossorigin="anonymous" media="print" onload="this.media='all'">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.3.1/css/solid.min.css" integrity="sha384-p/nJzgOJxEnSeUkMQ0nk5oPsUT5x8eOWi6pxU2ls9qcO9B78dCvZk0JSAOXWXUQN" crossorigin="anonymous" media="print" onload="this.media='all'">
-  {WASM_STARTUP if script else ""}
+  {picker_styles}\n  <script defer src="/assets/language-picker.js"></script>\n  {WASM_STARTUP if script else ""}
 </head>
 <body>
   <a class="skip" href="#main">{tr("Skip to content", "Přejít k obsahu")}</a>
   <header class="header">
     <a class="brand" href="{home}"><img src="/assets/logo.svg" width="35" height="35" alt=""><span class="wordmark" translate="no">UFlinux.</span></a>
     <nav aria-label="{tr("Main navigation", "Hlavní navigace")}">{nav}</nav>
-    <div class="language-switcher">
-      <details>
-        <summary aria-label="{tr('Select language', 'Vybrat jazyk')}"><i class="fa-solid fa-language" aria-hidden="true"></i>{tr('English', 'Čeština')}<i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
-        <div><a href="{esc(localized(lang, route if not missing else '/'))}" lang="{lang}" aria-current="true">{tr('English', 'Čeština')}</a>
-        <a href="{esc(localized(other, route if not missing else '/'))}" lang="{other}" data-alternate>{tr('Čeština', 'English')}</a></div>
-      </details>
-    </div>
+    <div class="language-switcher">{picker_link}</div>
   </header>
-  <main id="main" tabindex="-1">{store_switch(lang)}{content}</main>
+  <main id="main" tabindex="-1">{'' if picker_page else store_switch(lang)}{content}</main>
   <footer>
     <div><a class="brand" href="{home}" translate="no">UFlinux.</a><p>{tr("A small system. Room for your ideas.", "Malý systém. Prostor pro vaše nápady.")}</p></div>
     <nav aria-label="{tr("Footer links", "Odkazy v zápatí")}">
@@ -156,13 +160,21 @@ def catalog_page(lang, records):
         return cs if lang == "cs" else en
 
     title = tr("Packages", "Balíčky")
+    alpine = f"Alpine Linux {BRANCH.removeprefix('v')}"
+    previous = PREVIOUS_BRANCH.removeprefix("v")
     description = tr(
-        "Search and download UFlinux system and application packages by repository, architecture, and version.",
-        "Vyhledávejte a stahujte systémové a aplikační balíčky UFlinux podle repozitáře, architektury a verze.",
+        f"Search and download UFLinux system and application packages for {alpine} by architecture and version.",
+        f"Vyhledávejte a stahujte systémové a aplikační balíčky UFLinux pro {alpine} podle architektury a verze.",
     )
+    transition = tr(
+        f"UFLinux v0.3.0 moved from Alpine {previous} to {alpine}. If you still use Alpine {previous}, reinstall from a matching current UFLinux ISO.",
+        f"UFLinux v0.3.0 přešel z Alpine {previous} na {alpine}. Pokud stále používáte Alpine {previous}, přeinstalujte systém z odpovídajícího aktuálního ISO UFLinux.",
+    )
+    docs_section = tr("staying-on-a-supported-combination", "používání-podporované-kombinace")
+    docs_url = f"https://docs.uflinux.org{localized(lang, '/updating/')}#{docs_section}"
     filters = [
         ("repository", tr("Repository", "Repozitář")),
-        ("branch", tr("Branch", "Větev")),
+        ("branch", tr("Alpine branch", "Větev Alpine")),
         ("architecture", tr("Architecture", "Architektura")),
         ("maintainer", tr("Maintainer", "Správce")),
     ]
@@ -173,7 +185,7 @@ def catalog_page(lang, records):
         selects.append(f'<label>{label}<select name="{key}"><option value="">{tr("All", "Vše")}</option>{options}</select></label>')
     headings = [
         tr("Package", "Balíček"), tr("Version", "Verze"), tr("Repository", "Repozitář"),
-        tr("Branch", "Větev"), tr("Architecture", "Architektura"), tr("License", "Licence"),
+        tr("Alpine branch", "Větev Alpine"), tr("Architecture", "Architektura"), tr("License", "Licence"),
         tr("Built", "Sestaveno"),
     ]
     latest = [pkg for pkg in records if pkg["latest"]]
@@ -193,7 +205,12 @@ def catalog_page(lang, records):
 
     content = f"""
     <h1>{title}</h1>
-    <p class="lead">{tr("Browse packages published by UFLinux for the base system and apps.", "Procházejte balíčky základního systému a aplikací vydávané projektem UFLinux.")}</p>
+    <p class="lead">{tr(f"Browse UFLinux system and application packages for {alpine}.", f"Procházejte systémové a aplikační balíčky UFLinux pro {alpine}.")}</p>
+    <section class="transition" id="alpine-transition" aria-labelledby="transition-title">
+      <h2 id="transition-title">{tr(f"Moving from Alpine {previous}?", f"Přecházíte z Alpine {previous}?")}</h2>
+      <p>{transition}</p>
+      <a href="{esc(docs_url)}">{tr("Read the transition guide", "Přečíst si postup přechodu")}</a>
+    </section>
     <noscript><p>{tr("Enable JavaScript to search the package catalog.", "Pro vyhledávání v katalogu balíčků povolte JavaScript.")}</p></noscript>
     <form id="filters" role="search" autocomplete="off" inert>
       <label class="query">{tr("Package name or description", "Název nebo popis balíčku")}<input type="search" name="q" placeholder="{tr('e.g. uflinux-files', 'např. uflinux-files')}" maxlength="200"></label>
@@ -241,7 +258,7 @@ def package_page(lang, pkg, versions):
     facts = [
         (tr("Version", "Verze"), esc(pkg["version"])),
         (tr("Repository", "Repozitář"), esc(pkg["repository"])),
-        (tr("Branch", "Větev"), esc(pkg["branch"])),
+        (tr("Alpine branch", "Větev Alpine"), esc(pkg["branch"])),
         (tr("Architecture", "Architektura"), esc(pkg["architecture"])),
         (tr("Package architecture", "Architektura balíčku"), esc(pkg["packageArchitecture"]) if pkg["packageArchitecture"] != pkg["architecture"] else ""),
         (tr("License", "Licence"), esc(pkg["license"])),
@@ -284,6 +301,21 @@ def write(route, document):
     (directory / "index.html").write_text(document, encoding="utf-8")
 
 
+def legacy_redirects():
+    rules = []
+    for lang in ("en", "cs"):
+        source = localized(lang, f"/package/{PREVIOUS_BRANCH}/")
+        home = localized(lang, "/")
+        search = f"{home}?q=:name&repository=:repository&architecture=:architecture"
+        detail = source + ":repository/:architecture/:name/:version"
+        rules.extend([
+            f"{detail}/ {search} 302",
+            f"{detail} {search} 302",
+            f"{source}* {home}#alpine-transition 302",
+        ])
+    return "\n".join(rules) + "\n"
+
+
 def build():
     catalog = load_catalog()
     records = catalog["packages"]
@@ -303,6 +335,11 @@ def build():
         groups[package_group(record)].append(record)
     for lang in ("en", "cs"):
         write(localized(lang, "/"), catalog_page(lang, records))
+        def tr(english, czech):
+            return czech if lang == "cs" else english
+        title = tr("Select language", "Vybrat jazyk")
+        picker = language_picker(LANGUAGE_CARDS, lang, lambda code: localized(code, "/"), tr)
+        write(localized(lang, "/languages/"), layout(lang, "/languages/", title, f"<h1>{title}</h1>{picker}"))
         for record in records:
             write(localized(lang, record["url"]), package_page(lang, record, groups[package_group(record)]))
     missing = '<h1>Page not found</h1><p><a class="back" href="/">Browse packages</a></p>'
@@ -318,6 +355,7 @@ def build():
         encoding="utf-8",
     )
     (OUT / "robots.txt").write_text(f"User-agent: *\nAllow: /\nSitemap: {SITE}/sitemap.xml\n", encoding="utf-8")
+    (OUT / "_redirects").write_text(legacy_redirects(), encoding="ascii")
     shutil.copyfile(ROOT / "_headers", OUT / "_headers")
     print(f"Built {len(records)} package versions in English and Czech")
 

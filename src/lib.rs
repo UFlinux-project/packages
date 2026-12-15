@@ -217,10 +217,6 @@ impl App {
                 Some(&format!("{path}{query}")),
             )?;
         }
-        let other = if self.czech { "/" } else { "/cs/" };
-        self.element::<Element>("[data-alternate]")?
-            .set_attribute("href", &format!("{other}{query}"))?;
-
         let offset = (state.page - 1) * PAGE_SIZE;
         let end = (offset + PAGE_SIZE).min(results.len());
         let rows = self.element::<Element>("#rows")?;

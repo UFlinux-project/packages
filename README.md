@@ -18,7 +18,7 @@ npm run build
 python3 -m http.server --directory dist 8000
 ```
 
-The build needs HTTPS access to all ten configured APK indexes. The repository matrix
+The build needs HTTPS access to all eight configured APK indexes. The repository matrix
 lives in `scripts/catalog.py`. The normalized, deterministically ordered
 `dist/data/catalog.json` feeds the static package pages and the Pagefind custom records.
 The build embeds the Pagefind index and display rows in
@@ -26,6 +26,10 @@ The build embeds the Pagefind index and display rows in
 engine and the browser UI in `src/`. The catalog HTML starts the module through the
 generated wasm-bindgen JavaScript. Package details remain static HTML, and APK
 downloads link directly to the source repositories.
+
+The English and Czech catalogue pages explain the move from Alpine 3.24 to 3.25.
+Cloudflare Pages routes old package links to a search of the current catalogue with
+the original package name, repository, and architecture filled in.
 
 After building the WASM bundle, `npm run build` minifies the HTML, CSS, and JavaScript
 in `dist/`, including the generated browser loader.
@@ -37,7 +41,7 @@ embedded index uses that release’s internal format. Upgrade and test both toge
 
 `scripts/build.py` writes the navbar the website, the docs and the store share: Overview,
 Downloads, Get started, Documentation, Store. It is the other three sites' navbar down to
-the last pixel value, including the 1060px and 600px breakpoints and the language menu, and
+the last pixel value, including the 1060px and 600px breakpoints and the language picker button, and
 nothing in it is current here, because this is the one site the last item does not lead to.
 The way across is not in it: `store_switch()` puts a button at the top of every page, floated
 right and level with the page's own heading, and the storefront does the same on its pages.
