@@ -1,7 +1,4 @@
-import gzip
-import io
 import sys
-import tarfile
 import unittest
 from pathlib import Path
 from unittest.mock import MagicMock, patch
@@ -12,27 +9,17 @@ from catalog import digest, load_catalog, normalize, parse_index
 from refresh import refresh
 
 
-def stream(name, data):
-    buffer = io.BytesIO()
-    with tarfile.open(fileobj=buffer, mode="w") as archive:
-        entry = tarfile.TarInfo(name)
-        entry.size = len(data)
-        archive.addfile(entry, io.BytesIO(data))
-    return gzip.compress(buffer.getvalue())
-
-
-def archive(version, timestamp, architecture="x86_64"):
-    index = (
-        f"C:Q1hash\nP:uflinux-test+doc\nV:{version}\nA:{architecture}\n"
-        f"t:{timestamp}\nT:Test: docs\nD:so:libx.so cmd:test\n"
-        "U:javascript:example\np:cmd:test=1.0\n"
-    )
-    return stream(".SIGN.RSA256.test", b"signature") + stream("APKINDEX", index.encode())
+def archive(version, timestamp, architecture="x86_64", project="uflinux"):
+    return {f"uflinux-test+doc-{version}.apk": {
+        "name": "uflinux-test+doc", "version": version, "arch": architecture, "hashes": "1"*40,
+        "project": project, "description": "Test: docs", "build-time": timestamp,
+        "url": "javascript:example", "provides": ["cmd:test=1.0"], "depends": ["so:libx.so", "cmd:test"]
+    }}
 
 
 class CatalogTests(unittest.TestCase):
-    def test_signed_index_fields_and_architecture(self):
-        pkg, = parse_index(archive("1.0-r0", 42, "noarch"), "uflinux", "x86_64")
+    def test_manifest_fields_and_architecture(self):
+        pkg, = parse_index(archive("1.0-r0", 42, "noarch"), "x86_64")
         self.assertEqual(pkg["description"], "Test: docs")
         self.assertEqual(pkg["depends"], ["so:libx.so", "cmd:test"])
         self.assertEqual(pkg["provides"], ["cmd:test=1.0"])
@@ -40,10 +27,15 @@ class CatalogTests(unittest.TestCase):
         self.assertEqual(pkg["projectUrl"], "")
         self.assertIn("uflinux-test%2Bdoc-1.0-r0.apk", pkg["downloadUrl"])
 
+    def test_kernel_download_uses_unified_origin(self):
+        pkg, = parse_index(archive("7.0-r1", 1, project="kernel"), "x86_64")
+        self.assertEqual(pkg["repository"], "kernel")
+        self.assertTrue(pkg["downloadUrl"].startswith("https://repo.uflinux.org/apk/v3.25/uflinux/x86_64/"))
+
     def test_latest_and_digest_independent_of_input_order(self):
-        older = parse_index(archive("1.0-r0", 40), "uflinux", "x86_64")
-        latest = parse_index(archive("1.0-r2", 42), "uflinux", "x86_64")
-        apps = parse_index(archive("1.0-r1", 41), "uflinux-apps", "x86_64")
+        older = parse_index(archive("1.0-r0", 40), "x86_64")
+        latest = parse_index(archive("1.0-r2", 42), "x86_64")
+        apps = parse_index(archive("1.0-r1", 41, project="apps"), "x86_64")
         first = normalize(older + latest + apps)
         second = normalize(apps + latest + older)
         self.assertEqual(digest(first), digest(second))
@@ -59,7 +51,7 @@ class CatalogTests(unittest.TestCase):
                     get.side_effect = fixture
                 else:
                     get.return_value = fixture
-                with self.assertRaisesRegex(ValueError, r"APKINDEX\.tar\.gz"):
+                with self.assertRaisesRegex(ValueError, r"manifest\.json"):
                     load_catalog()
 
 

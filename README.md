@@ -1,7 +1,7 @@
 # UFLinux Packages
 
 The English and Czech package browser for [pkgs.uflinux.org](https://pkgs.uflinux.org/).
-It indexes the packages published in UFLinux's two APK repositories for Alpine v3.25.
+It indexes the signed manifest of the unified UFLinux APK repository for Alpine v3.25.
 
 ## Build and check locally
 
@@ -18,7 +18,7 @@ npm run build
 python3 -m http.server --directory dist 8000
 ```
 
-The build needs HTTPS access to all eight configured APK indexes. The repository matrix
+The build needs HTTPS access to the unified repository manifest. The repository matrix
 lives in `scripts/catalog.py`. The normalized, deterministically ordered
 `dist/data/catalog.json` feeds the static package pages and the Pagefind custom records.
 The build embeds the Pagefind index and display rows in
@@ -68,7 +68,7 @@ the website and docs.
 
 Create a deploy hook for `main` and save its URL as the repository Actions secret
 `CLOUDFLARE_PAGES_DEPLOY_HOOK`. Run **Refresh package catalog** manually to verify the
-configuration. Its hourly schedule compares both live repositories against the
+configuration. Its hourly schedule compares the live manifest against the
 deployed `/data/catalog.sha256` and requests a rebuild when the contents change.
 Check the Actions and Pages build logs for failures. Pages continues serving the
 last successful deploy when a build fails.
