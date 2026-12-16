@@ -40,5 +40,5 @@ def picker(cards, current, local_root, tr):
         f'<p class="language-picker-status" role="status" data-one-result="{tr("1 language", "1 jazyk")}"'
         f' data-results="{tr("{count} languages", "Počet jazyků: {count}")}"></p>'
         f'<ul class="language-picker-grid">{"".join(map(card, ordered))}</ul>'
-        f'<p data-no-languages hidden>{tr("No languages found.", "Žádné jazyky nenalezeny.")}</p></div>'
+        f'<p data-no-languages hidden>{tr("No languages found.", "Nenašli jsme žádný odpovídající jazyk.")}</p></div>'
     )

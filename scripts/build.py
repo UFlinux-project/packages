@@ -192,7 +192,8 @@ def catalog_page(lang, records):
     pages = ceil(len(latest) / PAGE_SIZE)
     total = format(len(latest), ",").replace(",", "\u00a0" if lang == "cs" else ",")
     shown = min(len(latest), PAGE_SIZE)
-    status = tr(f"1–{shown} of {total} results", f"1–{shown} z {total} výsledků")
+    result_noun_cs = "výsledku" if len(latest) == 1 else "výsledků"
+    status = tr(f"1–{shown} of {total} results", f"1–{shown} z {total} {result_noun_cs}")
     page_label = tr(f"Page 1 of {pages}", f"Strana 1 z {pages}")
     rows = []
     for pkg in latest[:PAGE_SIZE]:

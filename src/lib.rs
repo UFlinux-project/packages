@@ -244,7 +244,8 @@ impl App {
             self.number(results.len()),
         );
         let status = if self.czech {
-            format!("{first}–{last} z {total} výsledků")
+            let noun = if results.len() == 1 { "výsledku" } else { "výsledků" };
+            format!("{first}–{last} z {total} {noun}")
         } else {
             format!("{first}–{last} of {total} results")
         };
