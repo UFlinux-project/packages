@@ -5,7 +5,7 @@ import re
 import time
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote, urlsplit
-from urllib.request import urlopen
+from urllib.request import Request, urlopen
 
 BRANCH = "v3.25"
 BASE = f"https://repo.uflinux.org/apk/{BRANCH}/uflinux"
@@ -17,9 +17,10 @@ MAX_INDEX_BYTES = 8 * 1024 * 1024
 
 
 def fetch(url, limit=MAX_INDEX_BYTES):
+    request = Request(url, headers={"User-Agent": "UFLinux-Packages/1.0 (+https://github.com/UFlinux-project/packages)"})
     for attempt in range(3):
         try:
-            with urlopen(url, timeout=15) as response:
+            with urlopen(request, timeout=15) as response:
                 data = response.read(limit + 1)
             if len(data) > limit:
                 raise ValueError(f"Response exceeds {limit} bytes: {url}")
