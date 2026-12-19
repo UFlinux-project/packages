@@ -24,6 +24,7 @@ if (picker) {
   const currentLocale = new URL(back.href).pathname.split("/")[1];
   const status = picker.querySelector("[role=status]");
   const empty = picker.querySelector("[data-no-languages]");
+  const countFormatter = new Intl.NumberFormat(document.documentElement.lang || undefined);
   const normalize = value => value.normalize("NFKD").toLowerCase()
     .replace(/\p{M}/gu, "").replace(/[-_()]/g, " ").trim();
   const names = cards.map(card => normalize(card.textContent + " " + card.dataset.languageTag));
@@ -38,7 +39,7 @@ if (picker) {
     }
     empty.hidden = count !== 0;
     status.textContent = count
-      ? (count === 1 ? status.dataset.oneResult : status.dataset.results).replace("{count}", String(count))
+      ? (count === 1 ? status.dataset.oneResult : status.dataset.results).replace("{count}", countFormatter.format(count))
       : empty.textContent.trim();
   }
   input.addEventListener("input", filter);
@@ -55,7 +56,7 @@ if (picker) {
         .then(response => response.ok ? response.json() : fallback).catch(() => fallback);
       const anchorPath = picker.dataset.languageAnchors;
       const routes = Promise.all([
-        readJSON("/assets/language-routes.json", []),
+        readJSON("/language-routes.json", []),
         anchorPath && source.hash ? readJSON(anchorPath, {}) : {},
       ]).then(([paths, anchorRoutes]) => {
         const available = new Set(paths);

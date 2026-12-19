@@ -15,4 +15,6 @@ async function walk(directory) {
   }
 }
 await walk(root);
-await writeFile(join(root, 'assets', 'language-routes.json'), JSON.stringify([...routes].sort()));
+// Written at the site root, not under assets/: every /assets/ URL carries a content digest
+// and is served immutable, while this list changes with the routes of each build.
+await writeFile(join(root, 'language-routes.json'), JSON.stringify([...routes].sort()));

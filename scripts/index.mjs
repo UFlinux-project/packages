@@ -11,6 +11,9 @@ try {
     const aliases = pkg.name.split(/[-+._]+/).join(" ");
     const { errors } = await index.addCustomRecord({
       url: pkg.url,
+      // One record per package, holding the English route: Rust prefixes the visitor's locale
+      // when it draws the row (src/lib.rs), and Cargo builds pagefind_web with the "en" stemmer
+      // alone, so tagging these records "cs" would promise Czech stemming the wasm cannot do.
       language: "en",
       content: [pkg.name, aliases, pkg.description].join(" "),
       filters: {

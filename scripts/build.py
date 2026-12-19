@@ -1,4 +1,5 @@
 """Build the two localized views and their shared package data."""
+import hashlib
 import html
 import os
 import re
@@ -20,10 +21,19 @@ SOCIAL_IMAGE = "https://uflinux.org/assets/og-image.jpg"
 FONT_SOURCE = ROOT / "node_modules/@fontsource/ubuntu"
 PAGE_SIZE = 25
 PREVIOUS_BRANCH = "v3.24"
-LANGUAGE_CARDS = (
-    {"code": "en", "tag": "en", "english": "English", "native": "English", "dir": "ltr", "flag": "🇺🇸"},
-    {"code": "cs", "tag": "cs", "english": "Czech", "native": "Čeština", "dir": "ltr", "flag": "🇨🇿"},
-)
+# The locales this site ships, in the order the picker lists them. Every loop over languages,
+# every card on /languages/ and both hreflang pairs come from this mapping; build() refuses to
+# publish a picker that advertises a locale it did not write.
+LOCALES = {
+    "en": {"english": "English", "native": "English", "dir": "ltr", "flag": "🇺🇸", "locale": "en_GB"},
+    "cs": {"english": "Czech", "native": "Čeština", "dir": "ltr", "flag": "🇨🇿", "locale": "cs_CZ"},
+}
+LANGUAGE_CARDS = tuple({"code": code, "tag": code, **copy} for code, copy in LOCALES.items())
+ASSET_VERSIONS: dict[str, str] = {}
+# Not asset(): wasm-pack writes this pair after the pages are rendered, and its glue builds
+# the .wasm URL from the .js URL, so neither URL can carry a digest of its bytes. _headers
+# keeps the whole directory revalidating so a returning visitor cannot pair one deploy's
+# JavaScript with another deploy's wasm.
 WASM_STARTUP = """<script>
   if (location.search) document.documentElement.classList.add("pending-query");
 </script>
@@ -47,7 +57,16 @@ def esc(value):
 
 
 def localized(lang, route):
-    return ("/cs" if lang == "cs" else "") + route
+    """The same route in another locale: English owns the site root, the rest get a prefix."""
+    return ("" if lang == "en" else "/" + lang) + route
+
+
+def asset(path):
+    """A published asset URL, carrying a digest of that file's own bytes."""
+    url = "/assets/" + path
+    if url not in ASSET_VERSIONS:
+        raise SystemExit(f"dist{url} is linked but was never copied into the build")
+    return f"{url}?v={ASSET_VERSIONS[url]}"
 
 
 def store_switch(lang):
@@ -62,18 +81,30 @@ def store_switch(lang):
 
 
 @cache
-def critical_css():
+def font_css():
     fonts = "".join((FONT_SOURCE / f"{weight}.css").read_text(encoding="utf-8") for weight in (400, 500, 700))
     fonts = re.sub(r", url\(\./files/[^)]+\.woff\) format\('woff'\)", "", fonts)
-    fonts = fonts.replace("url(./files/", "url(/assets/fonts/").replace("font-display: swap", "font-display: optional")
-    return fonts + "\n" + (ROOT / "scripts/critical.css").read_text(encoding="utf-8")
+    return fonts.replace("url(./files/", "url(/assets/fonts/").replace("font-display: swap", "font-display: optional")
+
+
+def font_files():
+    """The woff2 files the inlined @font-face rules point at, and that build() must copy."""
+    return set(re.findall(r"url\(/assets/fonts/([\w.-]+\.woff2)\)", font_css()))
+
+
+@cache
+def critical_css():
+    """The inlined stylesheet; every asset URL in it carries that file's own digest."""
+    css = font_css() + "\n" + (ROOT / "scripts/critical.css").read_text(encoding="utf-8")
+    return re.sub(r"url\(/assets/([^)]+)\)", lambda match: f"url({asset(match.group(1))})", css)
 
 
 def page_metadata(lang, route, title, description):
     canonical = SITE + localized(lang, route)
-    alternates = {"en": SITE + route, "cs": SITE + localized("cs", route), "x-default": SITE + route}
-    locale = "cs_CZ" if lang == "cs" else "en_GB"
-    other_locale = "en_GB" if lang == "cs" else "cs_CZ"
+    alternates = {code: SITE + localized(code, route) for code in LOCALES}
+    alternates["x-default"] = SITE + route
+    locale = LOCALES[lang]["locale"]
+    other_locale = next(LOCALES[code]["locale"] for code in LOCALES if code != lang)
     image_alt = "Tapeta Dark Ivy s tmavými listy" if lang == "cs" else "Dark Ivy wallpaper with dark leaves"
     tags = [f'<link rel="canonical" href="{esc(canonical)}">']
     tags.extend(f'<link rel="alternate" hreflang="{code}" href="{esc(url)}">' for code, url in alternates.items())
@@ -113,7 +144,7 @@ def layout(lang, route, title, content, *, description="", script=False, missing
     title = f"{title} · UFlinux"
     picker_page = route == "/languages/"
     meta = '<meta name="robots" content="noindex,follow">' if missing or picker_page else page_metadata(lang, route, title, description)
-    picker_styles = '<link rel="stylesheet" href="/assets/language-picker.css">' if picker_page else ''
+    picker_styles = f'<link rel="stylesheet" href="{asset("language-picker.css")}">' if picker_page else ''
     picker_link = language_button(localized(lang, "/languages/"), route,
                                   tr("Select language", "Vybrat jazyk"), tr("English", "Čeština"),
                                   '<i class="fa-solid fa-language" aria-hidden="true"></i>', missing=missing)
@@ -128,15 +159,15 @@ def layout(lang, route, title, content, *, description="", script=False, missing
   <link rel="icon" href="https://uflinux.org/favicon.png" type="image/png" sizes="32x32">
   <link rel="icon" href="https://uflinux.org/favicon.svg" type="image/svg+xml" sizes="any">
   <style>{critical_css()}</style>
-  <link rel="stylesheet" href="/assets/site.css" media="print" onload="this.media='all'">
+  <link rel="stylesheet" href="{asset("site.css")}" media="print" onload="this.media='all'">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.3.1/css/fontawesome.min.css" integrity="sha384-m8DKa0MtZAZlyNgF18TSkQRYTPDY0sEELpwK2YijfYnVFH8kxiaO6hvopM168nue" crossorigin="anonymous" media="print" onload="this.media='all'">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.3.1/css/solid.min.css" integrity="sha384-p/nJzgOJxEnSeUkMQ0nk5oPsUT5x8eOWi6pxU2ls9qcO9B78dCvZk0JSAOXWXUQN" crossorigin="anonymous" media="print" onload="this.media='all'">
-  {picker_styles}\n  <script defer src="/assets/language-picker.js"></script>\n  {WASM_STARTUP if script else ""}
+  {picker_styles}\n  <script defer src="{asset("language-picker.js")}"></script>\n  {WASM_STARTUP if script else ""}
 </head>
 <body>
   <a class="skip" href="#main">{tr("Skip to content", "Přejít k obsahu")}</a>
   <header class="header">
-    <a class="brand" href="{home}"><img src="/assets/logo.svg" width="35" height="35" alt=""><span class="wordmark" translate="no">UFlinux.</span></a>
+    <a class="brand" href="{home}"><img src="{asset("logo.svg")}" width="35" height="35" alt=""><span class="wordmark" translate="no">UFlinux.</span></a>
     <nav aria-label="{tr("Main navigation", "Hlavní navigace")}">{nav}</nav>
     <div class="language-switcher">{picker_link}</div>
   </header>
@@ -148,7 +179,7 @@ def layout(lang, route, title, content, *, description="", script=False, missing
       <a href="https://github.com/UFlinux-project/packages/issues">{tr("Report an issue", "Nahlásit chybu")} ↗</a>
       <a href="{home}credits/">{tr("Artwork &amp; licenses", "Autoři a licence")}</a>
     </nav>
-    <small>{tr("© UFlinux contributors · Built in the open.", "© Přispěvatelé UFlinux · Vyvíjeno otevřeně.")}</small>
+    <small>{tr("© UFLinux contributors · Built in the open.", "© Přispěvatelé UFLinux · Vyvíjeno otevřeně.")}</small>
   </footer>
 </body>
 </html>
@@ -304,7 +335,7 @@ def write(route, document):
 
 def legacy_redirects():
     rules = []
-    for lang in ("en", "cs"):
+    for lang in LOCALES:
         source = localized(lang, f"/package/{PREVIOUS_BRANCH}/")
         home = localized(lang, "/")
         search = f"{home}?q=:name&repository=:repository&architecture=:architecture"
@@ -317,6 +348,52 @@ def legacy_redirects():
     return "\n".join(rules) + "\n"
 
 
+def check_headers(text, paths):
+    """Apply _headers the way Cloudflare Pages does and fail on a doubled Cache-Control.
+
+    Pages honours every matching block in file order, joins a header it sees twice with a
+    comma, and honours "! Header" as a detach of what earlier blocks added. Two max-age
+    directives in one value make a cache use the first, so an immutable asset would quietly
+    go back to revalidating on every view, with nothing but a network panel to show it.
+    """
+    rules = []
+    for path, body in re.findall(r"^(/\S*)\n((?:[ \t]+\S.*\n?)+)", text, re.M):
+        headers = []
+        for line in body.split("\n"):
+            line = line.strip()
+            if not line:
+                continue
+            if line.startswith("!"):
+                headers.append(("detach", line[1:].strip()))
+            else:
+                name, value = line.split(":", 1)
+                headers.append(("set", (name.strip(), value.strip())))
+        rules.append((path, headers))
+    for path in paths:
+        applied = []
+        for rule, headers in rules:
+            if not re.fullmatch(re.escape(rule).replace("\\*", ".*"), path):
+                continue
+            for kind, payload in headers:
+                if kind == "detach":
+                    applied = [x for x in applied if x[0].lower() != payload.lower()]
+                else:
+                    applied.append(payload)
+        values = [value for name, value in applied if name.lower() == "cache-control"]
+        joined = " | ".join(values)
+        if len(values) != 1 or joined.count("max-age") != 1:
+            raise SystemExit(f"_headers gives {path} {len(values)} Cache-Control values: {joined!r}")
+
+
+def check_picker():
+    """The language directory may advertise neither a locale this build skipped nor one it wrote."""
+    for lang in LOCALES:
+        page = OUT / localized(lang, "/languages/").strip("/") / "index.html"
+        cards = page.read_text(encoding="utf-8").count("data-language-card")
+        if cards != len(LOCALES):
+            raise SystemExit(f"{page.relative_to(OUT)} advertises {cards} of {len(LOCALES)} locales")
+
+
 def build():
     catalog = load_catalog()
     records = catalog["packages"]
@@ -325,16 +402,22 @@ def build():
     shutil.copytree(ROOT / "assets", OUT / "assets")
     fonts = OUT / "assets/fonts"
     fonts.mkdir()
-    for filename in set(re.findall(r"url\(/assets/fonts/([\w.-]+\.woff2)\)", critical_css())):
+    for filename in sorted(font_files()):
         shutil.copyfile(FONT_SOURCE / "files" / filename, fonts / filename)
     shutil.copyfile(FONT_SOURCE / "LICENSE", fonts / "LICENSE.txt")
+    # Every published asset byte is known from here on, so each /assets/ URL can carry its own
+    # digest and be served immutable.
+    ASSET_VERSIONS.update(
+        {"/" + file.relative_to(OUT).as_posix(): hashlib.sha256(file.read_bytes()).hexdigest()[:12]
+         for file in sorted((OUT / "assets").rglob("*")) if file.is_file()}
+    )
     (OUT / "data").mkdir()
     (OUT / "data/catalog.json").write_bytes(serialize(catalog))
     (OUT / DIGEST_PATH.lstrip("/")).write_text(digest(catalog) + "\n", encoding="ascii")
     groups = defaultdict(list)
     for record in records:
         groups[package_group(record)].append(record)
-    for lang in ("en", "cs"):
+    for lang in LOCALES:
         write(localized(lang, "/"), catalog_page(lang, records))
         def tr(english, czech):
             return czech if lang == "cs" else english
@@ -348,7 +431,7 @@ def build():
     routes = ["/", *(record["url"] for record in records)]
     urls = (
         f"<url><loc>{esc(SITE + localized(lang, route))}</loc></url>"
-        for route in routes for lang in ("en", "cs")
+        for route in routes for lang in LOCALES
     )
     (OUT / "sitemap.xml").write_text(
         '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
@@ -357,8 +440,14 @@ def build():
     )
     (OUT / "robots.txt").write_text(f"User-agent: *\nAllow: /\nSitemap: {SITE}/sitemap.xml\n", encoding="utf-8")
     (OUT / "_redirects").write_text(legacy_redirects(), encoding="ascii")
+    headers = (ROOT / "_headers").read_text(encoding="utf-8")
+    check_headers(headers, ("/", "/cs/package/x/", "/404.html", "/data/catalog.json",
+                            "/language-routes.json", "/assets/wasm/packages.js",
+                            "/assets/wasm/packages_bg.wasm", "/assets/site.css",
+                            *[f"/assets/fonts/{name}" for name in sorted(font_files())]))
     shutil.copyfile(ROOT / "_headers", OUT / "_headers")
-    print(f"Built {len(records)} package versions in English and Czech")
+    check_picker()
+    print(f"Built {len(records)} package versions in {' and '.join(LOCALES[code]['english'] for code in LOCALES)}")
 
 
 if __name__ == "__main__":

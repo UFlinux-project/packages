@@ -1,5 +1,20 @@
+# Cloudflare Pages honours every matching block, in file order, and joins a header it sees
+# twice with a comma. Two max-age directives in one value make a cache use the first, so a
+# narrower block detaches the broad answer before setting its own. scripts/build.py applies
+# these rules to the paths below and fails the build if any of them stops answering once.
 /*
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=(), microphone=(), geolocation=()
+  Cache-Control: public, max-age=0, must-revalidate
+# Everything else under /assets/ is copied by scripts/build.py and its URL carries a digest of
+# its own bytes, so a rebuild cannot reuse a name for different data.
+/assets/*
+  ! Cache-Control
+  Cache-Control: public, max-age=31536000, immutable
+# wasm-pack writes this pair after the pages are rendered and its glue builds the .wasm URL
+# from the .js URL, so neither can carry a digest; both stay revalidated and always come from
+# one deploy.
+/assets/wasm/*
+  ! Cache-Control
   Cache-Control: public, max-age=0, must-revalidate

@@ -6,9 +6,11 @@ from urllib.parse import quote
 def button(href, route, label, name, icon, *, missing=False):
     target = "/" if missing or route == "/languages/" else route
     marker = " data-language-home" if missing or route == "/languages/" else ""
+    # The visible language name has to sit inside the accessible name (WCAG 2.5.3), so the
+    # button reads as the name first and the translated purpose after it.
     return (
         f'<a class="language-button" href="{href}?from={quote(target, safe="")}"'
-        f' data-language-button="{escape(target)}"{marker} aria-label="{label}">'
+        f' data-language-button="{escape(target)}"{marker} aria-label="{name} — {label}">'
         f'{icon}<span class="language-button-label">{name}</span></a>'
     )
 

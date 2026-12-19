@@ -15,8 +15,14 @@ to the Rust distribution servers and uses `curl` to install rustup when needed.
 npm ci
 npm test
 npm run build
+npm run clean                          # dist/, the only generated tree here
 python3 -m http.server --directory dist 8000
 ```
+
+`npm test` is `python3 -m unittest discover -s tests`: the suites are `unittest`, so no
+third-party test runner has to be installed. `tests/test_catalog.py` judges the data and runs
+anywhere; `tests/test_markup.py` checks the rendered pages in `dist/` and says it skipped when the
+build has not run yet.
 
 The build needs HTTPS access to the unified repository manifest. The repository matrix
 lives in `scripts/catalog.py`. The normalized, deterministically ordered
@@ -33,6 +39,22 @@ the original package name, repository, and architecture filled in.
 
 After building the WASM bundle, `npm run build` minifies the HTML, CSS, and JavaScript
 in `dist/`, including the generated browser loader.
+
+Every file the build copies into `dist/assets/` is linked with a `?v=` digest of its own
+bytes, so `_headers` can serve that directory as `public, max-age=31536000, immutable` and a
+rebuilt file cannot hide behind a name a browser already holds. Pages applies every matching
+`_headers` block in file order and joins a header it sees twice, so the broad `/*` block sets
+the revalidating answer documents and `/data/` need, and the narrower blocks detach it before
+setting their own. `scripts/build.py` applies those rules to the paths a visitor actually asks
+for and fails the build if one of them stops answering with a single `Cache-Control`. The wasm
+pair is the exception: `wasm-pack` writes it after the pages exist and its glue builds the
+`.wasm` URL from the `.js` URL, so neither URL can carry a digest and both keep revalidating.
+`tests/test_markup.py` checks the links and the rest of the generated markup.
+
+The two locales are declared once, as `LOCALES` in `scripts/build.py`. The loops that render
+pages, the hreflang pairs, the cards on `/languages/` and the legacy redirect rules all read
+that mapping, and the build stops if the language directory advertises a number of locales it
+did not itself write.
 
 The Pagefind npm package and Rust source are pinned to the same release because the
 embedded index uses that release’s internal format. Upgrade and test both together.
