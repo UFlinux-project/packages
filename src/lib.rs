@@ -56,7 +56,7 @@ impl State {
 struct App {
     window: Window,
     document: Document,
-    search: Search,
+    search: std::cell::RefCell<Search>,
     form: HtmlFormElement,
     czech: bool,
     numbers: Intl::NumberFormat,
@@ -205,7 +205,11 @@ impl App {
         if !state.older {
             filters.insert("latest", "yes");
         }
-        let results = self.search.find(&state.term, filters).map_err(error)?;
+        let results = self
+            .search
+            .borrow_mut()
+            .find(&state.term, filters)
+            .map_err(error)?;
         let pages = results.len().div_ceil(PAGE_SIZE).max(1);
         state.page = state.page.min(pages);
         let query = state.query(state.page)?;
@@ -234,7 +238,12 @@ impl App {
                 },
             );
         }
-        for item in &results[offset..end] {
+        for item in &self
+            .search
+            .borrow()
+            .page(&results[offset..end])
+            .map_err(error)?
+        {
             let row = self.row(item)?;
             rows.append_child(&row)?;
         }
@@ -244,7 +253,11 @@ impl App {
             self.number(results.len()),
         );
         let status = if self.czech {
-            let noun = if results.len() == 1 { "výsledku" } else { "výsledků" };
+            let noun = if results.len() == 1 {
+                "výsledku"
+            } else {
+                "výsledků"
+            };
             format!("{first}–{last} z {total} {noun}")
         } else {
             format!("{first}–{last} of {total} results")
@@ -323,7 +336,7 @@ pub fn start() -> Result<()> {
     let locale = Array::of1(&JsValue::from_str(if czech { "cs" } else { "en" }));
     let app = Rc::new(App {
         form: find(&document, "#filters")?,
-        search: Search::new().map_err(error)?,
+        search: std::cell::RefCell::new(Search::new().map_err(error)?),
         numbers: Intl::NumberFormat::new(&locale, &Object::new()),
         czech,
         window,

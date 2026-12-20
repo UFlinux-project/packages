@@ -8,7 +8,6 @@ license = "GPL-3.0-only"
 crate-type = ["cdylib"]
 
 [dependencies]
-base64 = "0.23"
 flate2 = "1"
 js-sys = "0.3"
 pagefind_web = { git = "https://github.com/CloudCannon/pagefind.git", rev = "860a4ea87e7a52379520f9eaefd0f8a6b23eb462", features = ["en"] }
@@ -29,3 +28,7 @@ opt-level = "s"
 
 [package.metadata.wasm-pack.profile.release]
 wasm-opt = ["-Os"]
+
+# Pagefind debug logging imports the browser console even in native tests.
+[profile.test.package.pagefind_web]
+debug-assertions = false

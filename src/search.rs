@@ -1,15 +1,15 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 
-use base64::{Engine as _, engine::general_purpose::STANDARD};
 use flate2::read::GzDecoder;
 use pagefind_web::{SearchIndex, init_pagefind, load_filter_chunk, load_index_chunk};
 use serde::Deserialize;
+use std::io::Read;
 use unicode_categories::UnicodeCategories;
 use unicode_normalization::{UnicodeNormalization, char::is_combining_mark};
 
 type LoadChunk = fn(*mut SearchIndex, &[u8]) -> *mut SearchIndex;
 
-const INDEX: &[u8] = include_bytes!("../target/catalog-index.json.gz");
+const INDEX: &[u8] = include_bytes!("../target/catalog-index.bin");
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -26,10 +26,10 @@ pub struct Row {
 
 #[derive(Deserialize)]
 struct Bundle {
-    metadata: String,
-    indexes: Vec<String>,
-    filters: Vec<String>,
-    rows: HashMap<String, Row>,
+    metadata: Range,
+    indexes: HashMap<String, Range>,
+    filters: HashMap<String, Range>,
+    rows: HashMap<String, Range>,
 }
 
 #[derive(Deserialize)]
@@ -45,41 +45,63 @@ struct Response {
     results: Vec<Match>,
 }
 
+type Range = (usize, usize);
+type Error = Box<dyn std::error::Error>;
+
 pub struct Search {
     index: *mut SearchIndex,
-    rows: HashMap<String, Row>,
+    bundle: Bundle,
+    data: &'static [u8],
+}
+
+fn chunk(data: &[u8], (start, len): Range) -> Result<Vec<u8>, Error> {
+    let bytes = data
+        .get(start..start.saturating_add(len))
+        .ok_or("Missing Pagefind data")?;
+    let mut out = Vec::new();
+    GzDecoder::new(bytes).read_to_end(&mut out)?;
+    Ok(out)
 }
 
 impl Search {
-    pub fn new() -> Result<Self, Box<dyn std::error::Error>> {
-        let bundle: Bundle = serde_json::from_reader(GzDecoder::new(INDEX))?;
-        let mut search = Self {
-            index: init_pagefind(&STANDARD.decode(bundle.metadata)?),
-            rows: bundle.rows,
-        };
-        if search.index.is_null() {
+    pub fn new() -> Result<Self, Error> {
+        let header = u32::from_le_bytes(INDEX[..4].try_into()?) as usize;
+        let bundle: Bundle = serde_json::from_slice(&chunk(INDEX, (4, header))?)?;
+        let data = &INDEX[4 + header..];
+        let index = init_pagefind(&chunk(data, bundle.metadata)?);
+        if index.is_null() {
             return Err("Invalid Pagefind metadata".into());
         }
-        let chunks: [(Vec<String>, LoadChunk); 2] = [
-            (bundle.indexes, load_index_chunk),
-            (bundle.filters, load_filter_chunk),
-        ];
-        for (chunks, load) in chunks {
-            for chunk in chunks {
-                search.index = load(search.index, &STANDARD.decode(chunk)?);
-                if search.index.is_null() {
-                    return Err("Invalid Pagefind index chunk".into());
-                }
+        Ok(Self {
+            index,
+            bundle,
+            data,
+        })
+    }
+
+    /// Keep a single display block alive while projecting a result page.
+    pub fn page(&self, hashes: &[String]) -> Result<Vec<Row>, Error> {
+        let mut blocks: BTreeMap<Range, Vec<(usize, &str)>> = BTreeMap::new();
+        for (i, key) in hashes.iter().enumerate() {
+            let range = *self.bundle.rows.get(key).ok_or("Missing package row")?;
+            blocks.entry(range).or_default().push((i, key));
+        }
+        let mut page = Vec::with_capacity(hashes.len());
+        for (range, keys) in blocks {
+            let mut rows: HashMap<String, Row> = serde_json::from_slice(&chunk(self.data, range)?)?;
+            for (i, key) in keys {
+                page.push((i, rows.remove(key).ok_or("Missing package row")?));
             }
         }
-        Ok(search)
+        page.sort_unstable_by_key(|r| r.0);
+        Ok(page.into_iter().map(|(_, row)| row).collect())
     }
 
     pub fn find(
-        &self,
+        &mut self,
         term: &str,
         filters: BTreeMap<&str, &str>,
-    ) -> Result<Vec<&Row>, serde_json::Error> {
+    ) -> Result<Vec<String>, Error> {
         let exact_phrase = term.starts_with('"') && term.ends_with('"') && term.len() > 2;
         let original = term
             .chars()
@@ -110,29 +132,47 @@ impl Search {
             named.extend(matches);
             matches = named;
         }
-        Ok(matches
-            .into_iter()
-            .map(|row| &self.rows[&row.hash])
-            .collect())
+        Ok(matches.into_iter().map(|row| row.hash).collect())
     }
 
     fn run(
-        &self,
+        &mut self,
         query: &str,
         original: &str,
         filters: &BTreeMap<&str, &str>,
         exact: bool,
-    ) -> Result<Vec<Match>, serde_json::Error> {
+    ) -> Result<Vec<Match>, Error> {
+        if self.index.is_null() {
+            return Err("Invalid Pagefind index".into());
+        }
+        let filters = serde_json::to_string(filters)?;
+        let requested: Vec<String> =
+            serde_json::from_str(&pagefind_web::request_indexes(self.index, query))?;
+        let wanted: Vec<String> =
+            serde_json::from_str(&pagefind_web::request_filter_indexes(self.index, &filters))?;
+        for (keys, available, load) in [
+            (
+                requested,
+                &mut self.bundle.indexes,
+                load_index_chunk as LoadChunk,
+            ),
+            (
+                wanted,
+                &mut self.bundle.filters,
+                load_filter_chunk as LoadChunk,
+            ),
+        ] {
+            for key in keys {
+                if let Some(range) = available.remove(&key) {
+                    self.index = load(self.index, &chunk(self.data, range)?);
+                    if self.index.is_null() {
+                        return Err("Invalid Pagefind chunk".into());
+                    }
+                }
+            }
+        }
         let sort = if query.is_empty() { "browse:asc" } else { "" };
-        let json = pagefind_web::search(
-            self.index,
-            query,
-            original,
-            &serde_json::to_string(filters)?,
-            sort,
-            exact,
-            false,
-        );
+        let json = pagefind_web::search(self.index, query, original, &filters, sort, exact, false);
         let mut response: Response = serde_json::from_str(&json)?;
         response.results.sort_by(|a, b| b.score.total_cmp(&a.score));
         Ok(response.results)
@@ -145,5 +185,34 @@ impl Drop for Search {
             // Pagefind transfers ownership of its boxed search index to the caller.
             unsafe { drop(Box::from_raw(self.index)) };
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn lazy_search_preserves_browse_and_ranked_rows() {
+        let mut search = Search::new().unwrap();
+        let initial = search.bundle.indexes.len();
+        let all = search.find("", BTreeMap::new()).unwrap();
+        assert_eq!(all.len(), search.bundle.rows.len());
+        assert_eq!(initial, search.bundle.indexes.len());
+        let page = search.page(&all[..all.len().min(25)]).unwrap();
+        let first = &page[0];
+        let hits = search
+            .find(
+                &first.name,
+                BTreeMap::from([("architecture", first.architecture.as_str())]),
+            )
+            .unwrap();
+        let found = search.page(&hits[..hits.len().min(25)]).unwrap();
+        assert_eq!(found[0].name, first.name);
+        assert!(
+            found
+                .iter()
+                .all(|row| row.architecture == first.architecture)
+        );
+        assert!(search.bundle.indexes.len() < initial);
     }
 }
