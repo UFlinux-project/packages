@@ -32,6 +32,17 @@ class CatalogTests(unittest.TestCase):
         self.assertEqual(pkg["repository"], "kernel")
         self.assertTrue(pkg["downloadUrl"].startswith("https://repo.uflinux.org/apk/v3.25/uflinux/x86_64/"))
 
+    def test_every_project_the_feed_publishes_is_catalogued(self):
+        for project, repository in (("uflinux", "uflinux"), ("apps", "uflinux-apps"),
+                                    ("apps-extra", "uflinux-apps-extra"), ("kernel", "kernel")):
+            with self.subTest(project=project):
+                pkg, = parse_index(archive("1.0-r1", 1, project=project), "x86_64")
+                self.assertEqual(pkg["repository"], repository)
+
+    def test_a_project_the_feed_newly_adds_is_reported_not_dropped(self):
+        with self.assertRaisesRegex(ValueError, "Unknown project.*horizon"):
+            parse_index(archive("1.0-r1", 1, project="horizon"), "x86_64")
+
     def test_latest_and_digest_independent_of_input_order(self):
         older = parse_index(archive("1.0-r0", 40), "x86_64")
         latest = parse_index(archive("1.0-r2", 42), "x86_64")

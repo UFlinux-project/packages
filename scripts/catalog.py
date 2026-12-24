@@ -10,7 +10,16 @@ from urllib.request import Request, urlopen
 BRANCH = "v3.25"
 BASE = f"https://repo.uflinux.org/apk/{BRANCH}/uflinux"
 ARCHES = ("x86_64", "aarch64", "ppc64le", "riscv64")
-PROJECTS = {"uflinux": "uflinux", "apps": "uflinux-apps", "kernel": "kernel"}
+# Every project the unified feed publishes, and the repository name the site routes it
+# under. The manifest is the only list of what the feed carries, so a project that is
+# missing here fails the refresh outright rather than quietly dropping those packages
+# from the catalog: Apps Extra publishes here exactly as Apps does.
+PROJECTS = {
+    "uflinux": "uflinux",
+    "apps": "uflinux-apps",
+    "apps-extra": "uflinux-apps-extra",
+    "kernel": "kernel",
+}
 SEGMENT = re.compile(r"[A-Za-z0-9][A-Za-z0-9._+~-]*")
 DIGEST_PATH = "/data/catalog.sha256"
 MAX_INDEX_BYTES = 8 * 1024 * 1024
@@ -50,7 +59,10 @@ def parse_index(entries, architecture):
     for path, item in entries.items():
         name, version = item["name"], item["version"]
         declared_arch, checksum = item["arch"], item["hashes"]
-        repository = PROJECTS[item["project"]]
+        try:
+            repository = PROJECTS[item["project"]]
+        except KeyError:
+            raise ValueError(f"Unknown project in the feed manifest: {item['project']}") from None
         if path != f"{name}-{version}.apk" or not re.fullmatch(r"[a-f0-9]{40}|[a-f0-9]{64}", checksum):
             raise ValueError(f"Invalid manifest entry {path}")
         if not SEGMENT.fullmatch(name) or not SEGMENT.fullmatch(version) or not checksum:
